@@ -1,0 +1,24 @@
+SentimentScope training log
+===========================
+Dataset      : Sentiment Labelled Sentences (UCI ML Repository, Kotzias
+               et al.) - IMDB + Yelp + Amazon, 3,000 labelled sentences,
+               2979 after de-duplication (1488 positive /
+               1491 negative).
+Split        : stratified 80/20 (train 2383, test 596)
+Features     : TF-IDF word 1-2 grams, max_features=5000, sublinear_tf
+
+Held-out TEST metrics
+  A) Logistic Regression (C=4.0)
+     Accuracy : 0.8003
+     F1       : 0.7973
+     Confusion: TN=243 FP=55 FN=64 TP=234
+  B) MLP neural network (hidden layers 80-40, sklearn MLPClassifier)
+     Accuracy : 0.7617
+     F1       : 0.7601
+     Confusion: TN=229 FP=69 FN=73 TP=225
+
+Model file   : model/model.pkl (1.58 MB, joblib compress=3 -
+               vectorizer + logistic regression + MLP weights as float32
+               arrays with a NumPy forward pass; verified identical to
+               the fitted MLP: manual accuracy 0.7617, max
+               probability difference 2.16e-07)
