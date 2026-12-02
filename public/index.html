@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SentimentScope — Review Sentiment Analyzer</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI', system-ui, sans-serif; }
+  body { background:#071a1c; color:#e2e8f0; min-height:100vh; padding:24px 16px 48px; }
+  .wrap { max-width:880px; margin:0 auto; }
+  header { text-align:center; }
+  .logo { font-size:40px; }
+  h1 { font-size:34px; } h1 span { color:#2dd4bf; }
+  .sub { color:#94a3b8; margin-top:6px; font-size:15px; }
+  .badges { text-align:center; margin:14px 0 22px; }
+  .badge { display:inline-block; background:#0d2b2e; border:1px solid #164e52; color:#cbd5e1;
+           padding:5px 12px; border-radius:999px; font-size:12.5px; margin:3px; }
+  .badge b { color:#2dd4bf; }
+  .card { background:#0b2629; border:1px solid #164e52; border-radius:16px; padding:24px;
+          box-shadow:0 10px 30px rgba(0,0,0,.35); }
+  textarea { width:100%; min-height:110px; background:#071a1c; border:1px solid #164e52; color:#e2e8f0;
+             border-radius:12px; padding:13px 14px; font-size:15.5px; outline:none; resize:vertical; }
+  textarea:focus { border-color:#2dd4bf; }
+  .examples { margin:12px 0 4px; display:flex; gap:8px; flex-wrap:wrap; }
+  .ex { background:#0d2b2e; border:1px solid #164e52; color:#cbd5e1; padding:7px 13px;
+        border-radius:999px; cursor:pointer; font-size:13.5px; }
+  .ex:hover { border-color:#2dd4bf; color:#fff; }
+  button.main { width:100%; margin-top:14px; background:linear-gradient(90deg,#0d9488,#2dd4bf);
+          color:#04211f; border:none; padding:14px; font-size:16.5px; font-weight:800;
+          border-radius:12px; cursor:pointer; }
+  button.main:hover { opacity:.92; }
+  #result { display:none; margin-top:22px; }
+  .overall { text-align:center; font-size:24px; font-weight:800; margin-bottom:16px; }
+  .models { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:640px){ .models{ grid-template-columns:1fr; } }
+  .model { background:#071a1c; border:1px solid #164e52; border-radius:12px; padding:16px; }
+  .model h3 { font-size:15px; color:#94a3b8; text-transform:uppercase; letter-spacing:.4px; }
+  .model .lab { font-size:22px; font-weight:800; margin-top:8px; }
+  .bar { height:10px; background:#0d2b2e; border-radius:99px; overflow:hidden; margin-top:10px; }
+  .fill { height:100%; width:0%; transition:width .7s ease; }
+  .model .conf { color:#94a3b8; font-size:13.5px; margin-top:7px; }
+  .agree { text-align:center; margin-top:14px; font-size:14.5px; color:#94a3b8; }
+  footer { text-align:center; color:#5b7072; font-size:13px; margin-top:26px; line-height:1.7; }
+  footer b { color:#94a3b8; }
+  .pos { color:#34d399; } .neg { color:#fb7185; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">💬</div>
+    <h1>Sentiment<span>Scope</span></h1>
+    <p class="sub">Paste any review or sentence — two machine-learning models read its sentiment:<br>
+    a logistic-regression baseline and a small neural network, side by side.</p>
+  </header>
+
+  <div class="badges">
+    <span class="badge">Logistic Regression accuracy <b>80.0%</b></span>
+    <span class="badge">Neural Network accuracy <b>76.2%</b></span>
+    <span class="badge">Trained on <b>2,979</b> real labelled reviews (IMDB · Yelp · Amazon)</span>
+  </div>
+
+  <div class="card">
+    <textarea id="text" placeholder="e.g. The food was absolutely wonderful and the staff were so friendly…"></textarea>
+    <div class="examples">
+      <button class="ex" onclick="ex(0)">😍 Glowing review</button>
+      <button class="ex" onclick="ex(1)">😡 Angry review</button>
+      <button class="ex" onclick="ex(2)">🎬 Movie opinion</button>
+      <button class="ex" onclick="ex(3)">📦 Product review</button>
+    </div>
+    <button class="main" onclick="analyze()">Analyse Sentiment</button>
+
+    <div id="result">
+      <div class="overall" id="overall"></div>
+      <div class="models">
+        <div class="model">
+          <h3>Logistic Regression</h3>
+          <div class="lab" id="lr_lab"></div>
+          <div class="bar"><div class="fill" id="lr_fill"></div></div>
+          <div class="conf" id="lr_conf"></div>
+        </div>
+        <div class="model">
+          <h3>MLP Neural Network</h3>
+          <div class="lab" id="mlp_lab"></div>
+          <div class="bar"><div class="fill" id="mlp_fill"></div></div>
+          <div class="conf" id="mlp_conf"></div>
+        </div>
+      </div>
+      <div class="agree" id="agree"></div>
+    </div>
+  </div>
+
+  <footer>
+    Built by <b>Ali Hassan Hashmi</b> — BSAI student, Superior University · Founder, Hashmi Digital<br>
+    TF-IDF (5,000 features) → Logistic Regression vs MLP neural net (80–40 hidden units)<br>
+    Dataset: Sentiment Labelled Sentences, UCI Machine Learning Repository.
+  </footer>
+</div>
+
+<script>
+const EXAMPLES = [
+  "Absolutely loved it! The quality is outstanding, delivery was fast and the whole experience felt premium. Highly recommended.",
+  "Terrible. It broke within a week, support never replied, and I completely wasted my money. Avoid this at all costs.",
+  "A slow start, but the acting is superb and the ending is genuinely moving. One of the best films I have seen this year.",
+  "The battery life is disappointing and the screen scratches far too easily. Not worth the price at all."
+];
+function ex(i){ document.getElementById('text').value = EXAMPLES[i]; analyze(); }
+function paint(prefix, m){
+  const lab = document.getElementById(prefix + '_lab');
+  lab.textContent = (m.label === 'Positive' ? '😊 Positive' : '😞 Negative');
+  lab.className = 'lab ' + (m.label === 'Positive' ? 'pos' : 'neg');
+  const fill = document.getElementById(prefix + '_fill');
+  fill.style.background = m.label === 'Positive' ? '#34d399' : '#fb7185';
+  fill.style.width = '0%';
+  requestAnimationFrame(() => fill.style.width = m.confidence + '%');
+  document.getElementById(prefix + '_conf').textContent =
+    `${m.confidence}% confidence · ${m.positive_probability}% positive probability`;
+}
+async function analyze(){
+  const text = document.getElementById('text').value.trim();
+  if (!text) return;
+  const r = await fetch('/api/analyze', {method:'POST', headers:{'Content-Type':'application/json'},
+                                          body: JSON.stringify({text})});
+  const d = await r.json();
+  if (!r.ok){ alert(d.error); return; }
+  document.getElementById('result').style.display = 'block';
+  const o = document.getElementById('overall');
+  o.innerHTML = `Overall verdict: <span class="${d.overall.label === 'Positive' ? 'pos' : 'neg'}">${d.overall.label}</span>`;
+  paint('lr', d.logistic_regression);
+  paint('mlp', d.mlp_neural_network);
+  document.getElementById('agree').textContent = d.models_agree
+    ? '✅ Both models agree on this one.' : '⚠️ The two models disagree — a genuinely tricky text.';
+}
+</script>
+</body>
+</html>
